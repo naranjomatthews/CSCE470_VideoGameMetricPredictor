@@ -7,8 +7,6 @@ import re #helps extract numbers from a string
 from project_paths import DATA_DIR, DATA_PATH
 from getGameData.GameDataLookup import GameData
 
-#how many games will be output in final ranking
-topX = 10
 
 #paths to access game and inverted index data
 GAMES_PATH = DATA_DIR / "preprocessed_games.json"
@@ -22,11 +20,15 @@ RESULTS_PATH = DATA_DIR / "search_results.json"
 
 class bm25ranker:
 
-    def __init__(self):
+    def __init__(self,explicitX = 10):
         
         self.k1 = 1.0
-        self.gameCount = 0.0 
+        self.gameCount = 0.0
+        self.specialTagWeight = 0.9
+        self.specialGenresWeight = 0.9
 
+        #how many games will be output in final ranking 
+        self.topX = explicitX
         """
         collection of fields and their relevant data, can be manually adjusted to
         incorporate
@@ -99,8 +101,7 @@ class bm25ranker:
         #dictionary of non-textual feature scores
         self.ntfScores = {}
 
-
-    def runQuery(self, query):
+    def runQuery(self, query, tags, genres):
 
         # construct bag of words for query and compute scores 
         queryBow= {}
@@ -111,12 +112,12 @@ class bm25ranker:
             else:
                 queryBow[word] += 1
 
-        results = self.calculateScore(queryBow)
+        results = self.calculateScore(queryBow, tags, genres)
 
         return results
 
 
-    def calculateScore(self,queryBow):
+    def calculateScore(self,queryBow, tags, genres):
         with open(INVERTED_INDEX_PATH, "rb") as indexFile:
                 index = json.load(indexFile)
                 with open(GAMES_PATH, "rb") as gamesFile:
@@ -125,6 +126,29 @@ class bm25ranker:
                     count = 0
                     for gameID, game in games:
                         score = 0.0
+
+                        #remove game from consideration if it does not contain supplied tag
+                        if(len(tags) > 0):
+                            gameHasTag = False
+                            for tag in tags:
+                                tempTag = tag.lower().split()
+                                if(set(tempTag).issubset(game["tags_bow"].keys())):
+                                    gameHasTag = True
+                                    break
+                            if(gameHasTag != True):
+                                continue
+
+                        #remove game from consideration if it does not contain supplied genres
+                        if(len(genres) > 0):
+                            gameHasGenre = False
+                            for genre in genres:
+                                tempGenre = genre.lower().split()
+                                if(set(tempGenre).issubset(game["genres_bow"].keys())):
+                                    gameHasGenre = True
+                                    break
+                            if(gameHasGenre != True):
+                                continue
+
                         fieldDenominators = {}
                         for field in self.fieldData.keys():
                             if(game[self.fieldData[field]["lengthKey"]] == 0):
@@ -136,11 +160,8 @@ class bm25ranker:
                             for field in self.fieldData.keys():
                                 if((game[self.fieldData[field]["lengthKey"]] == 0) or (term not in game[self.fieldData[field]["bowKey"]])):
                                     continue
-                                #print(str(gameID) + ": " + field + " denominator: " + str(fieldDenominators[field]))
                                 normalizedTF = game[self.fieldData[field]["bowKey"]][term] / fieldDenominators[field]
                                 termWeight += (self.fieldData[field]["weight"] * normalizedTF)
-                                #print(str(gameID) + ": " + term + " frequency: " + str(game[self.fieldData[field]["bowKey"]][term]))
-                                #print(str(gameID) + ": " + term + " normalized frequency: " + str(normalizedTF))
                                 
 
                             
@@ -153,16 +174,10 @@ class bm25ranker:
                         for ntf in self.ntfScores[gameID].keys():
                             score += self.ntfScores[gameID][ntf]
 
-                        if(len(self.topScores) < topX):
-                            #print(str(gameID) + " was added with score " + str(score))
+                        if(len(self.topScores) < self.topX):
                             self.topScores[gameID] = score
                         else:
                             self.updateTopScores(gameID,score)
-                        #print()
-                        #count += 1
-                        #print("Check")
-                        #if(count == 100):    
-                        #    break
         
         # Sort top (gameID, score)s and return
         results = sorted(self.topScores.items(), key=lambda item: (-item[1], item[0]))
@@ -178,9 +193,7 @@ class bm25ranker:
                 lowestScore = self.topScores[game]
                 lowestID = game
         if(lowestID != gameID):
-            #print(str(lowestID) + " was removed in update with score " + str(lowestScore))
             self.topScores.pop(lowestID)
-            #print(str(gameID) + " was added in update with score " + str(score))
             self.topScores[gameID] = score
 
 
@@ -198,12 +211,6 @@ class bm25ranker:
                         self.ntfScores[gameID][ntf] = -(self.ntfs[ntf]["lambda"] * (math.log(self.ntfs[ntf]["lambdaPrime"] + float(game[ntf]))))
                     else:
                         self.ntfScores[gameID][ntf] = (self.ntfs[ntf]["lambda"] * (math.log(self.ntfs[ntf]["lambdaPrime"] + float(game[ntf]))))
-
-                    #print(str(gameID) + " : " + str(ntf) + " : " + str(float(game[ntf])) + " : " + str(math.log(self.ntfs[ntf]["lambdaPrime"])) + " : " + str(self.ntfScores[gameID][ntf]))
-                #print()
-                #if(totalGames == 10):
-                    #break
-                #break
             
             for key in self.fieldData.keys():
                 self.fieldData[key]["avgLength"] /= self.gameCount 
@@ -257,7 +264,7 @@ class bm25ranker:
 
     #sort by score and save games in a JSON file
 
-def save_rankings(query, sorted_scores, game_data, out_path):
+def save_rankings(query, sorted_scores, game_data, out_path, topX):
 
     if len(sorted_scores) != len(game_data):
         raise ValueError("game data doesn't match size of sorted scores")
@@ -288,8 +295,8 @@ def save_rankings(query, sorted_scores, game_data, out_path):
 
     return rankings
 
-def main():
-    bm25f = bm25ranker()
+def runRanker(numReturnDocs, query, tags, genres):
+    bm25f = bm25ranker(numReturnDocs)
     GameFetcher = GameData(DATA_DIR)
     
     #get the games and inverted index
@@ -297,21 +304,11 @@ def main():
     #invertedIndex = ijson.kvitems(open(INVERTED_INDEX_PATH, "rb"),'')
     
     bm25f.calcAverageFieldLengths()
-    #for now, the ranker will take in queries by command line, this will change with the UI
-    while(True):
-        query = input("Enter query to search(leave blank to exit): ")
-        if(query == ""):
-            break
+    top_games_and_scores = bm25f.runQuery(query,tags,genres)
+    top_IDs = [game_score[0] for game_score in top_games_and_scores] 
+
+    # print("TOP IDS: " + str(top_IDs))
+    top_games_info = GameFetcher.getGameData(top_IDs)
     
-        top_games_and_scores = bm25f.runQuery(query)
-        top_IDs = [game_score[0] for game_score in top_games_and_scores] 
-
-        # print("TOP IDS: " + str(top_IDs))
-
-        top_games_info = GameFetcher.getGameData(top_IDs)
-
-        # print(top_games_info)
-        save_rankings(query, top_games_and_scores, top_games_info, RESULTS_PATH)
-
-if __name__ == "__main__":
-    main()
+    # print(top_games_info)
+    return save_rankings(query, top_games_and_scores, top_games_info, RESULTS_PATH,bm25f.topX)
