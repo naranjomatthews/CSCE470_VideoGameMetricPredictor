@@ -1,0 +1,10 @@
+Made 2 big changes:
+
+1. Implemented ability to take request from frontend using FASTapi. The code to run the backend app is:
+python -m uvicorn backend.app.main:app --reload 
+from the main directory
+This needs to be running and requests should be a POST request
+
+2. When a tag or genre or specified, they should be added to a list of strings which then disqualifies games
+if they do not contain any of the provided tags/genres. No filtration if no tags/genres given
+
