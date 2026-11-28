@@ -389,17 +389,18 @@ def save_rankings(query, sorted_scores, game_data, out_path, topX):
         result.update(game_data[str(gameID)])
         rankings.append(result)
 
-    with open(out_path, "w", encoding="utf-8") as output_file:
-        json.dump(
-            {
-                "query": query,
-                "rankings": rankings
-            },
-            output_file,
-            indent=2
-        )
+    #write to JSON file for testing purposes; not needed for web dev
+    # with open(out_path, "w", encoding="utf-8") as output_file:
+    #     json.dump(
+    #         {
+    #             "query": query,
+    #             "rankings": rankings
+    #         },
+    #         output_file,
+    #         indent=2
+    #     )
 
-    print("Wrote top " + str(topX) + " results to " + str(out_path))
+    # print("Wrote top " + str(topX) + " results to " + str(out_path))
 
     return rankings
 
