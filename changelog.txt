@@ -1,0 +1,27 @@
+Made 2 big changes:
+
+1. Implemented ability to take request from frontend using FASTapi. The code to run the backend app is:
+python -m uvicorn backend.app.main:app --reload 
+from the main directory
+This needs to be running and requests should be a POST request
+
+2. When a tag or genre or specified, they should be added to a list of strings which then disqualifies games
+if they do not contain any of the provided tags/genres. No filtration if no tags/genres given
+
+11/27/2026
+
+Backend changes:
+1. Changed the getGameData function from the old implementation to one from bm25ranker.py (loads entire json -> streaming json).
+
+2. Game data returned now includes the image, descriptions, devs, publishers, release date, price, and player statistics.
+
+3. Changed tag and genre filtration to use original names (co, op -> co-op)
+
+4. Updated query tokenization to use the same method from preprocessing.
+
+5. Added new endpoints for the frontend:
+    * GET /filters/ - to retrieve all tags and genres from the doc collection
+    * GET /game/{docID}/ - to retrieve info about a given game
+    * POST /summary/ - to take a list of doc IDs and return the metrics of those games
+
+6. Updated /ranking/ endpoint to return more game info.

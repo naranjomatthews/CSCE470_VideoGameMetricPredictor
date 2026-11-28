@@ -10,7 +10,7 @@
 ## Dependencies
 To run the BM25 demonstration program, you will need:
 1. Python (preferably newer versions like 3.15)
-2. ijson (installable with pip)
+2. ijson, fastapi, uvicorn (installable with pip)
 
 Other programs in this project require numpy and matplotlib as mentioned in requirements.txt
 
