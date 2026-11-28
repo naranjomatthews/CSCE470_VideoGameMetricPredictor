@@ -1,25 +1,30 @@
-from ranking import bm25ranker,runRanker
-from fastapi import FastAPI
+from ranking.bm25ranker import (
+    bm25ranker,
+    runRanker,
+    getAvailableFilters
+)
+
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
+from statistics import median
 
 
-#used to get parameters needed to run ranker (input from frontend)
-#docsToReturn determines how many of the top documents are returned
-#tags is a list of tags used to filter out games by tag
-#genres is a list of genres used to filter out games by genre
+#parameters received from the frontend.
 class Params(BaseModel):
     query: str
-    docsToReturn: int = Field(default=10,ge=1)
-    tags: list[str] = []
-    genres: list[str] = []
+    docsToReturn: int = Field(default=10, ge=1)
+    tags: list[str] = Field(default_factory=list)
+    genres: list[str] = Field(default_factory=list)
 
-#used to deliver list of rankings to frontend(output from backend)
-class rankData(BaseModel):
-    rank: int
+
+#information returned for each game.
+class gameData(BaseModel):
     docID: str
-    score: float
     title: str
     description: str
+    short_description: str
+    detailed_description: str
     tags: list[str]
     genres: list[str]
     rating: float
@@ -27,42 +32,154 @@ class rankData(BaseModel):
     negative: int
     recommendations: int
     downloads: int
+    header_image: str
+    developers: list[str]
+    publishers: list[str]
+    release_date: str
+    price: float
+    average_playtime: int
+    median_playtime: int
+    peak_ccu: int
 
-# creating app
+
+#ranking information for search results.
+class rankData(gameData):
+    rank: int
+    score: float
+
+
+#receive doc IDs from the results page
+class SummaryParams(BaseModel):
+    docIDs: list[str]
+
+
+#creating app
 app = FastAPI()
 
+#allow requests from react
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost:3000"
+    ],
+    allow_methods=["GET", "POST"],
+    allow_headers=["*"]
+)
 
+
+#return available tags and genres.
+@app.get("/filters/")
+def getFilters():
+    return getAvailableFilters()
+
+
+#return the top k ranked games.
 @app.post("/ranking/")
-async def getRanking(params: Params) -> list[rankData]:
-    newRanking = runRanker(params.docsToReturn,params.query,params.tags,params.genres)
-    return newRanking
+def getRanking(params: Params) -> list[rankData]:
+    rankings = runRanker(
+        params.docsToReturn,
+        params.query,
+        params.tags,
+        params.genres
+    )
 
-"""
-def main():
-    bm25f = bm25ranker()
-    GameFetcher = GameData(DATA_DIR)
-    
-    #get the games and inverted index
-    #games = ijson.kvitems(open(GAMES_PATH, "rb"),'')
-    #invertedIndex = ijson.kvitems(open(INVERTED_INDEX_PATH, "rb"),'')
-    
-    bm25f.calcAverageFieldLengths()
-    #for now, the ranker will take in queries by command line, this will change with the UI
-    while(True):
-        query = input("Enter query to search(leave blank to exit): ")
-        if(query == ""):
-            break
-    
-        top_games_and_scores = bm25f.runQuery(query)
-        top_IDs = [game_score[0] for game_score in top_games_and_scores] 
+    return [rankData(**game) for game in rankings]
 
-        # print("TOP IDS: " + str(top_IDs))
 
-        top_games_info = GameFetcher.getGameData(top_IDs)
+#return detailed information about selected game.
+@app.get("/game/{docID}/")
+def getGame(docID: str) -> gameData:
 
-        # print(top_games_info)
-        save_rankings(query, top_games_and_scores, top_games_info, RESULTS_PATH,bm25f.topX)
-if __name__ == "__main__":
-    main()
+    ranker = bm25ranker()
 
-"""
+    games = ranker.getGameData([docID])
+
+    if docID not in games:
+        raise HTTPException(
+            status_code=404,
+            detail="Game not found"
+        )
+
+    return gameData(
+        docID=docID,
+        **games[docID]
+    )
+
+
+#calculate statistics for top k games
+@app.post("/summary/")
+def getSummary(params: SummaryParams):
+    ranker = bm25ranker()
+
+    docIDs = list(dict.fromkeys(params.docIDs))
+
+    gameInfo = ranker.getGameData(docIDs)
+
+    games = []
+
+    for docID in docIDs:
+        if docID not in gameInfo:
+            raise HTTPException(
+                status_code=404,
+                detail=f"Game {docID} not found"
+            )
+
+        games.append({
+            "docID": docID,
+            **gameInfo[docID]
+        })
+
+    count = len(games)
+
+    if count == 0:
+        return {
+            "count": 0,
+            "games": [],
+            "average_rating": None,
+            "average_downloads": None,
+            "average_price": None,
+            "typical_playtime": None
+        }
+
+    ratings = [
+        game["rating"]
+        for game in games
+        if game["positive"] + game["negative"] > 0
+    ]
+
+    playtimes = [
+        game["median_playtime"]
+        for game in games
+        if game["median_playtime"] > 0
+    ]
+
+    averageRating = (
+        round(sum(ratings) / len(ratings), 4)
+        if ratings else None
+    )
+
+    averageDownloads = (
+        sum(game["downloads"] for game in games) / count
+    )
+
+    averagePrice = (
+        sum(game["price"] for game in games) / count
+    )
+
+    typicalPlaytime = (
+        median(playtimes) if playtimes else None
+    )
+
+    #return statistics to the developer summary page.
+    return {
+        "count": count,
+        "games": games,
+        "average_rating": averageRating,
+        "average_downloads": round(averageDownloads, 2),
+        "average_price": round(averagePrice, 2),
+        "typical_playtime": typicalPlaytime,
+        "rated_game_count": len(ratings),
+        "playtime_game_count": len(playtimes)
+    }
