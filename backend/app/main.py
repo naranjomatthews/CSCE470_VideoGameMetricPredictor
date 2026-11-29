@@ -9,6 +9,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from statistics import median
+from threading import Lock
 
 
 #parameters received from the frontend.
@@ -68,6 +69,12 @@ if prod_origin:
     prod_origin = prod_origin.strip().rstrip("/")
     print("Found frontend URL: " + str(prod_origin))
     origins.append(prod_origin)
+#create static ranker object
+ranker = bm25ranker()
+ranker.calcAverageFieldLengths()
+
+#lock to prevent ranking race condition
+rankingLock = Lock()
 
 #allow requests from react
 app.add_middleware(
@@ -88,12 +95,15 @@ def getFilters():
 #return the top k ranked games.
 @app.post("/ranking/")
 def getRanking(params: Params) -> list[rankData]:
-    rankings = runRanker(
-        params.docsToReturn,
-        params.query,
-        params.tags,
-        params.genres
-    )
+    #use lock to avoid race condition with multiple queries
+    with rankingLock:
+        rankings = runRanker(
+            params.docsToReturn,
+            params.query,
+            params.tags,
+            params.genres,
+            ranker
+        )
 
     return [rankData(**game) for game in rankings]
 
@@ -101,9 +111,6 @@ def getRanking(params: Params) -> list[rankData]:
 #return detailed information about selected game.
 @app.get("/game/{docID}/")
 def getGame(docID: str) -> gameData:
-
-    ranker = bm25ranker()
-
     games = ranker.getGameData([docID])
 
     if docID not in games:
@@ -121,8 +128,6 @@ def getGame(docID: str) -> gameData:
 #calculate statistics for top k games
 @app.post("/summary/")
 def getSummary(params: SummaryParams):
-    ranker = bm25ranker()
-
     docIDs = list(dict.fromkeys(params.docIDs))
 
     gameInfo = ranker.getGameData(docIDs)
