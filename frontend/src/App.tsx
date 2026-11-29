@@ -280,6 +280,7 @@ function App() {
 
       setLoading(true);
       setError("");
+      setFilteredGames([]);
 
       try {
         const results = await getRanking({
@@ -529,7 +530,9 @@ function App() {
           <section className="results">
             <div className="results-top">
               <div>
-                <p className="result-count">{filteredGames.length} curated games found</p>
+                  <p className="result-count">
+                    {loading ? "Searching…" : `${filteredGames.length} curated games found`}
+                  </p>
                 <h2>
                   {activeQuery ? (
                     <>Results for “{activeQuery}”</>
