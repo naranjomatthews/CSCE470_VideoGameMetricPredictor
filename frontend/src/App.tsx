@@ -262,7 +262,7 @@ function App() {
     loadFilters();
   }, []);
 
-const PAGE_SIZE = 5;
+  const PAGE_SIZE = 10;
 
   const [filteredGames, setFilteredGames] = useState<RankData[]>([]);
   const [loading, setLoading] = useState(false);
@@ -283,7 +283,7 @@ const PAGE_SIZE = 5;
       try {
         const results = await getRanking({
           query: activeQuery,
-          docsToReturn: 100,
+          docsToReturn: 50,
           tags: selectedTags,
           genres: selectedGenres,
         });

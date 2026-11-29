@@ -6,11 +6,12 @@ from collections import Counter
 
 from project_paths import DATA_DIR, DATA_PATH
 
-TESTING = True
-TEST_SIZE = 200
+LIMIT_GAMES = True
+GAME_LIMIT = 25000
 
 PREPROCESSED_OUT_PATH = DATA_DIR / "preprocessed_games.json"
 INVERTED_OUT_PATH = DATA_DIR / "inverted_index.json"
+LITE_OUT_PATH = DATA_DIR / "games_lite.json"
 
 # tokenizer pieces
 TAG_RE = re.compile(r"<[^>]+>")
@@ -23,6 +24,31 @@ STOPWORDS = {
     "the", "their", "they", "this", "to", "was", "were", "will", "with",
     "you", "your", "can", "all", "not", "more", "one", "if", "so", "s",
 }
+
+LITE_FIELDS = (
+    "name",
+    "about_the_game",
+    "short_description",
+    "detailed_description",
+    "tags",
+    "genres",
+    "positive",
+    "negative",
+    "recommendations",
+    "estimated_owners",   # source of `downloads` (see note below)
+    "header_image",
+    "developers",
+    "publishers",
+    "release_date",
+    "price",
+    "average_playtime_forever",
+    "median_playtime_forever",
+    "peak_ccu",
+)
+
+def build_lite_record(game):
+    """Keep only the raw fields the game-details fetcher uses."""
+    return {key: game[key] for key in LITE_FIELDS if key in game}
 
 def tokenize(text):
     """Lowercase, unescape HTML entities, strip tags, return a list of words."""
@@ -130,8 +156,10 @@ def iter_games(data_path=DATA_PATH, items_prefix=""):
 def main():
     total = 0
     postings = {}
-    with open(PREPROCESSED_OUT_PATH, "w", encoding="utf-8") as out:
+    with open(PREPROCESSED_OUT_PATH, "w", encoding="utf-8") as out, \
+         open(LITE_OUT_PATH, "w", encoding="utf-8") as lite_out:
         out.write("{\n")
+        lite_out.write("{\n")
 
         for app_id, game in iter_games():
 
@@ -140,21 +168,24 @@ def main():
 
             if total:
                 out.write(",\n")
+                lite_out.write(",\n")
             out.write(json.dumps(app_id) + ":" + json.dumps(build_record(game, field_bows), separators=(",", ":")))
+            lite_out.write(json.dumps(app_id) + ":" + json.dumps(build_lite_record(game), separators=(",", ":"), ensure_ascii=False))
 
             total += 1
             if total % 1000 == 0:
                 print("finished " + str(total))
 
-            if TESTING and total >= TEST_SIZE:
+            if LIMIT_GAMES and total >= GAME_LIMIT:
                 break
 
         out.write("\n}\n")
+        lite_out.write("\n}\n")
 
     with open(INVERTED_OUT_PATH, "w", encoding="utf-8") as out:
         out.write(json.dumps(postings, indent=1))
 
-    print(f"done: wrote {total} games to {PREPROCESSED_OUT_PATH}")
+    print(f"done: wrote {total} games to {PREPROCESSED_OUT_PATH} and {LITE_OUT_PATH}")
 
 
 if __name__ == "__main__":
