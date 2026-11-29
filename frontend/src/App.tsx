@@ -701,7 +701,7 @@ function App() {
                 </div>
                 <div>
                   <span>Rating</span>
-                  <strong className="positive">{selectedGame.rating * 100}% positive</strong>
+                  <strong className="positive">{(selectedGame.rating * 100).toFixed(1)}% positive</strong>
                 </div>
                 <div>
                   <span>Peak Concurrent Players</span>
