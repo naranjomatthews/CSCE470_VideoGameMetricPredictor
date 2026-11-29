@@ -1,6 +1,6 @@
 from pathlib import Path
 
-TESTING = True
+TESTING = False
 PROJECT_ROOT = Path(__file__).resolve().parent
 
 DATA_DIR = PROJECT_ROOT / ("test_data" if TESTING else "Data")

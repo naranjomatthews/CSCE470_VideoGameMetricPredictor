@@ -17,12 +17,14 @@ LITE_OUT_PATH = DATA_DIR / "games_lite.json"
 TAG_RE = re.compile(r"<[^>]+>")
 WORD_RE = re.compile(r"[a-z0-9]+(?:'[a-z]+)?")
 
-REMOVE_STOPWORDS = True
+REMOVE_STOPWORDS = False
+INCLUDE_BIGRAMS = False
+
 STOPWORDS = {
     "a", "an", "and", "are", "as", "at", "be", "but", "by", "for", "from",
     "has", "have", "he", "in", "is", "it", "its", "of", "on", "or", "that",
     "the", "their", "they", "this", "to", "was", "were", "will", "with",
-    "you", "your", "can", "all", "not", "more", "one", "if", "so", "s",
+    "you", "your", "can", "all", "not", "more", "one", "if", "so", "s", "game"
 }
 
 LITE_FIELDS = (
@@ -50,14 +52,22 @@ def build_lite_record(game):
     """Keep only the raw fields the game-details fetcher uses."""
     return {key: game[key] for key in LITE_FIELDS if key in game}
 
-def tokenize(text):
-    """Lowercase, unescape HTML entities, strip tags, return a list of words."""
+def tokenize(text, bigrams=None, rmv_stop=None):
+    """Lowercase, unescape HTML entities, strip tags, return a list of words.
+    If bigrams are on, also appends adjacent word pairs joined by '_' (e.g. 'open_world')."""
+    if bigrams is None:
+        bigrams = INCLUDE_BIGRAMS
+    if rmv_stop is None:
+        rmv_stop = REMOVE_STOPWORDS
     if not isinstance(text, str):
         return []
     text = TAG_RE.sub(" ", html.unescape(text).lower())
     tokens = WORD_RE.findall(text)
     if REMOVE_STOPWORDS:
         tokens = [t for t in tokens if t not in STOPWORDS]
+    if bigrams:
+        tokens = [t for t in tokens if t not in STOPWORDS]
+        tokens = tokens + [f"{a}_{b}" for a, b in zip(tokens, tokens[1:])]
     return tokens
 
 def names_to_tokens(value):
@@ -72,7 +82,7 @@ def names_to_tokens(value):
         names = []
     tokens = []
     for name in names:
-        tokens.extend(tokenize(name))
+        tokens.extend(tokenize(name, bigrams=False))
     return tokens
 
 def parse_owners(s):
@@ -90,7 +100,7 @@ def to_int(x):
 def get_field_bows(game):
 
     title_tokens = tokenize(game.get("name", ""))
-    description_tokens = tokenize(game.get("about_the_game", ""))
+    description_tokens = tokenize(game.get("about_the_game", ""), rmv_stop=True)
     tags_tokens = names_to_tokens(game.get("tags"))
     genres_tokens = names_to_tokens(game.get("genres"))
 
@@ -136,6 +146,9 @@ def build_inverted_index(game_id, field_bows, postings):
         for term, frequency in field_bows[field_bow].items():
 
             # Consider filtering STOP words depending on field_bow before adding 
+
+            if field_index == 1 and term in STOPWORDS:
+                continue
 
             entry = postings.setdefault(
                 term,
@@ -183,7 +196,12 @@ def main():
         lite_out.write("\n}\n")
 
     with open(INVERTED_OUT_PATH, "w", encoding="utf-8") as out:
-        out.write(json.dumps(postings, indent=1))
+        out.write("{\n")
+        for i, (term, entry) in enumerate(postings.items()):
+            if i:
+                out.write(",\n")
+            out.write(json.dumps(term) + ":" + json.dumps(entry, separators=(",", ":")))
+        out.write("\n}\n")
 
     print(f"done: wrote {total} games to {PREPROCESSED_OUT_PATH} and {LITE_OUT_PATH}")
 
