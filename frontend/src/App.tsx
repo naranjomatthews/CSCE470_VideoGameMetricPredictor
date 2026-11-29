@@ -274,6 +274,7 @@ function App() {
     async function loadGames() {
       if (!activeQuery.trim() && selectedGenres.length === 0 && selectedTags.length === 0) {
         setFilteredGames([]);
+        setLoading(false);
         return;
       }
 
@@ -559,7 +560,20 @@ function App() {
               </label>
             </div>
 
-            <div className="game-list">
+            <div className="game-list" aria-busy={loading}>
+              {loading && (
+                <div className="query-loading" role="status" aria-live="polite">
+                  <span>Searching games…</span>
+                  <div
+                    className="query-progress"
+                    role="progressbar"
+                    aria-label="Searching games"
+                    aria-valuetext="Search in progress"
+                  >
+                    <span />
+                  </div>
+                </div>
+              )}
               {visibleGames.map((game) => (
                 <button
                   className="game-card"
@@ -593,7 +607,7 @@ function App() {
                   </div>
                 </button>
               ))}
-              {visibleGames.length === 0 && (
+              {!loading && visibleGames.length === 0 && (
                 <div className="empty-state">
                   <span>
                     <Icon name="search" size={24} />
