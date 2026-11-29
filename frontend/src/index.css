@@ -550,6 +550,28 @@ h1 {
 .game-list {
   display: grid;
 }
+.query-loading {
+  display: grid;
+  gap: 10px;
+  padding: 18px 0;
+  color: #8ca1b2;
+  font-size: 12px;
+}
+.query-progress {
+  height: 4px;
+  overflow: hidden;
+  background: #1c3447;
+  border: 1px solid #28445a;
+  border-radius: 999px;
+}
+.query-progress span {
+  width: 32%;
+  height: 100%;
+  display: block;
+  background: linear-gradient(90deg, #4b9fd5, #86d5ff);
+  border-radius: inherit;
+  animation: query-progress 1.4s ease-in-out infinite;
+}
 .empty-state {
   min-height: 330px;
   display: grid;
@@ -1284,5 +1306,22 @@ footer span:first-child {
   }
   .steam-button {
     width: 100%;
+  }
+}
+
+@keyframes query-progress {
+  from {
+    transform: translateX(-110%);
+  }
+  to {
+    transform: translateX(320%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .query-progress span {
+    width: 100%;
+    animation: none;
+    opacity: 0.65;
   }
 }
