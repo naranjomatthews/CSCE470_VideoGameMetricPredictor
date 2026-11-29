@@ -216,7 +216,7 @@ const genres = [
   "Casual",
   "Puzzle",
 ];
-const tags = ["Atmospheric", "Exploration", "Story Rich", "Open World", "Relaxing", "Co-op"];
+const tags = [...new Set(games.flatMap((game) => game.tags))].sort((a, b) => a.localeCompare(b));
 const PAGE_SIZE = 5;
 
 function Icon({
@@ -282,6 +282,68 @@ function Icon({
     >
       {paths[name]}
     </svg>
+  );
+}
+
+function FilterPicker({
+  options,
+  label,
+  selected,
+  onToggle,
+}: {
+  options: string[];
+  label: "tags" | "genres";
+  selected: string[];
+  onToggle: (value: string) => void;
+}) {
+  const [filterQuery, setFilterQuery] = useState("");
+  const term = filterQuery.trim().toLowerCase();
+  const matches = term
+    ? options.filter((value) => !selected.includes(value) && value.toLowerCase().includes(term))
+    : [];
+
+  return (
+    <div className="tag-picker">
+      <label className="tag-search">
+        <Icon name="search" size={15} />
+        <input
+          type="search"
+          aria-label={`Search ${label}`}
+          placeholder={`Search ${label}…`}
+          value={filterQuery}
+          onChange={(event) => setFilterQuery(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") event.preventDefault();
+          }}
+        />
+      </label>
+      {selected.length > 0 && (
+        <div className="selected-tags" role="group" aria-label={`Selected ${label}`}>
+          <p className="tag-picker-label">Selected ({selected.length})</p>
+          {selected.map((tag) => (
+            <label className="tag-option selected" key={tag}>
+              <input type="checkbox" checked onChange={() => onToggle(tag)} />
+              <span>{tag}</span>
+            </label>
+          ))}
+        </div>
+      )}
+      <div className="tag-matches" role="group" aria-label={`Matching ${label}`}>
+        {matches.map((tag) => (
+          <label className="tag-option" key={tag}>
+            <input type="checkbox" checked={false} onChange={() => onToggle(tag)} />
+            <span>{tag}</span>
+          </label>
+        ))}
+      </div>
+      <p className="tag-picker-hint" role="status">
+        {!term
+          ? `Search ${options.length} ${label} to add more.`
+          : matches.length === 0
+            ? `No more matching ${label}. Try another search.`
+            : `${matches.length} matching ${matches.length === 1 ? label.slice(0, -1) : label}`}
+      </p>
+    </div>
   );
 }
 
@@ -443,7 +505,7 @@ function App() {
     setPage(1);
   }
 
-  const SearchForm = ({ landing = false }: { landing?: boolean }) => (
+  const renderSearchForm = (landing = false) => (
     <form className={landing ? "search-form landing-search-form" : "search-form"} onSubmit={search}>
       <Icon name="search" size={21} />
       <input
@@ -474,7 +536,7 @@ function App() {
               <div className="landing-tag-menu-heading">
                 <div>
                   <strong>Refine with tags</strong>
-                  <span>Choose any that fit</span>
+                  <span>Search and select any that fit</span>
                 </div>
                 {selectedTags.length > 0 && (
                   <button type="button" onClick={() => setSelectedTags([])}>
@@ -482,20 +544,12 @@ function App() {
                   </button>
                 )}
               </div>
-              <div className="landing-tag-options" role="group" aria-label="Game tags">
-                {tags.map((tag) => (
-                  <button
-                    key={tag}
-                    type="button"
-                    className={selectedTags.includes(tag) ? "selected" : ""}
-                    aria-pressed={selectedTags.includes(tag)}
-                    onClick={() => toggle(tag, selectedTags, setSelectedTags)}
-                  >
-                    <span className="tag-check">{selectedTags.includes(tag) ? "✓" : "+"}</span>
-                    {tag}
-                  </button>
-                ))}
-              </div>
+              <FilterPicker
+                options={tags}
+                label="tags"
+                selected={selectedTags}
+                onToggle={(tag) => toggle(tag, selectedTags, setSelectedTags)}
+              />
             </div>
           )}
         </div>
@@ -521,7 +575,7 @@ function App() {
               </span>
             </div>
             <p>What do you want to play?</p>
-            <SearchForm landing />
+            {renderSearchForm(true)}
             <span className="landing-hint">Search by mood, mechanic, setting, or story</span>
           </section>
         </main>
@@ -529,7 +583,7 @@ function App() {
     );
   }
 
-  const Filters = () => (
+  const renderFilters = () => (
     <>
       <div className="statistics-sidebar">
         <button
@@ -548,37 +602,25 @@ function App() {
       </div>
       <div className="filter-heading">
         <span>Genres</span>
-        <span className="filter-hint">Choose any</span>
+        <span className="filter-hint">Search to add</span>
       </div>
-      <div className="filter-list">
-        {genres.map((genre) => (
-          <label key={genre} className="check-row">
-            <input
-              type="checkbox"
-              checked={selectedGenres.includes(genre)}
-              onChange={() => toggle(genre, selectedGenres, setSelectedGenres)}
-            />
-            <span className="checkbox" />
-            <span>{genre}</span>
-          </label>
-        ))}
-      </div>
+      <FilterPicker
+        options={genres}
+        label="genres"
+        selected={selectedGenres}
+        onToggle={(genre) => toggle(genre, selectedGenres, setSelectedGenres)}
+      />
       <div className="filter-rule" />
       <div className="filter-heading">
         <span>Tags</span>
-        <span className="filter-hint">Popular</span>
+        <span className="filter-hint">Search to add</span>
       </div>
-      <div className="tag-list">
-        {tags.map((tag) => (
-          <button
-            key={tag}
-            className={selectedTags.includes(tag) ? "filter-tag active" : "filter-tag"}
-            onClick={() => toggle(tag, selectedTags, setSelectedTags)}
-          >
-            {tag}
-          </button>
-        ))}
-      </div>
+      <FilterPicker
+        options={tags}
+        label="tags"
+        selected={selectedTags}
+        onToggle={(tag) => toggle(tag, selectedTags, setSelectedTags)}
+      />
       {(selectedGenres.length > 0 || selectedTags.length > 0) && (
         <button
           className="clear-button"
@@ -625,7 +667,7 @@ function App() {
           <p className="intro-copy">
             Describe the kind of game you want, then narrow it down by genre and tag.
           </p>
-          <SearchForm />
+          {renderSearchForm()}
         </section>
 
         <div className="content-grid">
@@ -634,7 +676,7 @@ function App() {
               <Icon name="sliders" size={17} />
               <span>Filter results</span>
             </div>
-            <Filters />
+            {renderFilters()}
           </aside>
 
           <section className="results">
@@ -840,7 +882,7 @@ function App() {
               <Icon name="close" />
             </button>
           </div>
-          <Filters />
+          {renderFilters()}
           <button className="apply-button" onClick={() => setMobileFilters(false)}>
             Show {filteredGames.length} games
           </button>

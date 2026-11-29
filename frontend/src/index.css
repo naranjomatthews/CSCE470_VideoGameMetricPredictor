@@ -191,44 +191,87 @@
   background: none;
   transform: none;
 }
-.landing-tag-options {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 7px;
+.landing-tag-menu .tag-picker {
   margin-top: 14px;
 }
-.search-form .landing-tag-options button {
-  height: 36px;
-  justify-content: flex-start;
-  gap: 7px;
-  padding: 0 9px;
-  color: #91a7b8;
+.tag-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  color: #7990a1;
   background: #0a1723;
-  border: 1px solid #20394c;
+  border: 1px solid #2b4b62;
   border-radius: 6px;
+}
+.tag-search:focus-within {
+  border-color: #66c0f4;
+}
+.tag-search input,
+.search-form .tag-search input {
+  width: 100%;
+  min-width: 0;
+  color: #e8f1f8;
+  background: transparent;
+  border: 0;
+  outline: none;
+  font-size: 12px;
+}
+.tag-search > svg {
+  flex-shrink: 0;
+}
+.selected-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 14px;
+}
+.tag-picker-label {
+  width: 100%;
+  margin-bottom: 2px;
+  color: #8499a9;
   font-size: 10px;
-  font-weight: 500;
 }
-.search-form .landing-tag-options button:hover,
-.search-form .landing-tag-options button.selected {
-  color: #c8ebff;
-  background: #102b40;
-  border-color: #397da7;
-  transform: none;
+.tag-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  color: #a7b9c6;
+  border-radius: 5px;
+  font-size: 12px;
+  cursor: pointer;
 }
-.tag-check {
-  width: 16px;
-  height: 16px;
-  display: grid;
-  place-items: center;
-  color: #66c0f4;
-  background: #11283a;
-  border-radius: 4px;
-  font-size: 9px;
+.tag-option:hover {
+  background: #102d43;
 }
-.landing-tag-options button.selected .tag-check {
-  color: #07111f;
-  background: #66c0f4;
+.tag-option.selected {
+  color: #b9e5ff;
+  background: #102d43;
+  border: 1px solid #315a74;
+  font-size: 11px;
+}
+.tag-option input,
+.search-form .tag-option input {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  accent-color: #66c0f4;
+  cursor: pointer;
+}
+.tag-matches {
+  max-height: 200px;
+  overflow-y: auto;
+  margin-top: 8px;
+}
+.tag-matches:empty {
+  display: none;
+}
+.tag-picker-hint {
+  margin-top: 10px;
+  color: #71889a;
+  font-size: 10px;
+  line-height: 1.5;
 }
 .landing-hint {
   display: block;
