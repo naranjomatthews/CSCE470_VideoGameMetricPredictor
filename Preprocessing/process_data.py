@@ -52,7 +52,7 @@ def build_lite_record(game):
     """Keep only the raw fields the game-details fetcher uses."""
     return {key: game[key] for key in LITE_FIELDS if key in game}
 
-def tokenize(text, bigrams=None, rmv_stop=None):
+def tokenize(text, bigrams=None, rmv_stop=None, is_query=False):
     """Lowercase, unescape HTML entities, strip tags, return a list of words.
     If bigrams are on, also appends adjacent word pairs joined by '_' (e.g. 'open_world')."""
     if bigrams is None:
