@@ -210,7 +210,7 @@ function ResultStatistics({
             },
             {
               label: "Avg. rating",
-              value: `${average((game) => game.rating).toFixed(1)}%`,
+              value: `${average((game) => game.rating * 100).toFixed(1)}%`,
             },
             {
               label: "Avg. playtime",
@@ -583,7 +583,7 @@ function App() {
                   <div className="game-image-wrap">
                     <img src={game.header_image} alt="" className="game-image" />
                     <span className="rating">
-                      <span>●</span> {game.rating}%
+                      <span>●</span> {game.rating * 100}%
                     </span>
                   </div>
                   <div className="game-info">
@@ -701,7 +701,7 @@ function App() {
                 </div>
                 <div>
                   <span>Rating</span>
-                  <strong className="positive">{selectedGame.rating}% positive</strong>
+                  <strong className="positive">{selectedGame.rating * 100}% positive</strong>
                 </div>
                 <div>
                   <span>Peak Concurrent Players</span>
