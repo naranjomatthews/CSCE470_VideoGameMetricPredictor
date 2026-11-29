@@ -1,0 +1,10 @@
+{
+  "description": "Search Steam games by title, genre, or tag, browse paginated results, and explore detailed game information to find your next favorite.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

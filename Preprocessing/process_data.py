@@ -6,32 +6,68 @@ from collections import Counter
 
 from project_paths import DATA_DIR, DATA_PATH
 
-TESTING = True
-TEST_SIZE = 200
+LIMIT_GAMES = True
+GAME_LIMIT = 25000
 
 PREPROCESSED_OUT_PATH = DATA_DIR / "preprocessed_games.json"
 INVERTED_OUT_PATH = DATA_DIR / "inverted_index.json"
+LITE_OUT_PATH = DATA_DIR / "games_lite.json"
 
 # tokenizer pieces
 TAG_RE = re.compile(r"<[^>]+>")
 WORD_RE = re.compile(r"[a-z0-9]+(?:'[a-z]+)?")
 
-REMOVE_STOPWORDS = True
+REMOVE_STOPWORDS = False
+INCLUDE_BIGRAMS = False
+
 STOPWORDS = {
     "a", "an", "and", "are", "as", "at", "be", "but", "by", "for", "from",
     "has", "have", "he", "in", "is", "it", "its", "of", "on", "or", "that",
     "the", "their", "they", "this", "to", "was", "were", "will", "with",
-    "you", "your", "can", "all", "not", "more", "one", "if", "so", "s",
+    "you", "your", "can", "all", "not", "more", "one", "if", "so", "s", "game"
 }
 
-def tokenize(text):
-    """Lowercase, unescape HTML entities, strip tags, return a list of words."""
+LITE_FIELDS = (
+    "name",
+    "about_the_game",
+    "short_description",
+    "detailed_description",
+    "tags",
+    "genres",
+    "positive",
+    "negative",
+    "recommendations",
+    "estimated_owners",   # source of `downloads` (see note below)
+    "header_image",
+    "developers",
+    "publishers",
+    "release_date",
+    "price",
+    "average_playtime_forever",
+    "median_playtime_forever",
+    "peak_ccu",
+)
+
+def build_lite_record(game):
+    """Keep only the raw fields the game-details fetcher uses."""
+    return {key: game[key] for key in LITE_FIELDS if key in game}
+
+def tokenize(text, bigrams=None, rmv_stop=None):
+    """Lowercase, unescape HTML entities, strip tags, return a list of words.
+    If bigrams are on, also appends adjacent word pairs joined by '_' (e.g. 'open_world')."""
+    if bigrams is None:
+        bigrams = INCLUDE_BIGRAMS
+    if rmv_stop is None:
+        rmv_stop = REMOVE_STOPWORDS
     if not isinstance(text, str):
         return []
     text = TAG_RE.sub(" ", html.unescape(text).lower())
     tokens = WORD_RE.findall(text)
     if REMOVE_STOPWORDS:
         tokens = [t for t in tokens if t not in STOPWORDS]
+    if bigrams:
+        tokens = [t for t in tokens if t not in STOPWORDS]
+        tokens = tokens + [f"{a}_{b}" for a, b in zip(tokens, tokens[1:])]
     return tokens
 
 def names_to_tokens(value):
@@ -46,7 +82,7 @@ def names_to_tokens(value):
         names = []
     tokens = []
     for name in names:
-        tokens.extend(tokenize(name))
+        tokens.extend(tokenize(name, bigrams=False))
     return tokens
 
 def parse_owners(s):
@@ -64,7 +100,7 @@ def to_int(x):
 def get_field_bows(game):
 
     title_tokens = tokenize(game.get("name", ""))
-    description_tokens = tokenize(game.get("about_the_game", ""))
+    description_tokens = tokenize(game.get("about_the_game", ""), rmv_stop=True)
     tags_tokens = names_to_tokens(game.get("tags"))
     genres_tokens = names_to_tokens(game.get("genres"))
 
@@ -111,6 +147,9 @@ def build_inverted_index(game_id, field_bows, postings):
 
             # Consider filtering STOP words depending on field_bow before adding 
 
+            if field_index == 1 and term in STOPWORDS:
+                continue
+
             entry = postings.setdefault(
                 term,
                 {"frequency": [0, 0, 0, 0], "docList": []},
@@ -130,8 +169,10 @@ def iter_games(data_path=DATA_PATH, items_prefix=""):
 def main():
     total = 0
     postings = {}
-    with open(PREPROCESSED_OUT_PATH, "w", encoding="utf-8") as out:
+    with open(PREPROCESSED_OUT_PATH, "w", encoding="utf-8") as out, \
+         open(LITE_OUT_PATH, "w", encoding="utf-8") as lite_out:
         out.write("{\n")
+        lite_out.write("{\n")
 
         for app_id, game in iter_games():
 
@@ -140,21 +181,29 @@ def main():
 
             if total:
                 out.write(",\n")
+                lite_out.write(",\n")
             out.write(json.dumps(app_id) + ":" + json.dumps(build_record(game, field_bows), separators=(",", ":")))
+            lite_out.write(json.dumps(app_id) + ":" + json.dumps(build_lite_record(game), separators=(",", ":"), ensure_ascii=False))
 
             total += 1
             if total % 1000 == 0:
                 print("finished " + str(total))
 
-            if TESTING and total >= TEST_SIZE:
+            if LIMIT_GAMES and total >= GAME_LIMIT:
                 break
 
         out.write("\n}\n")
+        lite_out.write("\n}\n")
 
     with open(INVERTED_OUT_PATH, "w", encoding="utf-8") as out:
-        out.write(json.dumps(postings, indent=1))
+        out.write("{\n")
+        for i, (term, entry) in enumerate(postings.items()):
+            if i:
+                out.write(",\n")
+            out.write(json.dumps(term) + ":" + json.dumps(entry, separators=(",", ":")))
+        out.write("\n}\n")
 
-    print(f"done: wrote {total} games to {PREPROCESSED_OUT_PATH}")
+    print(f"done: wrote {total} games to {PREPROCESSED_OUT_PATH} and {LITE_OUT_PATH}")
 
 
 if __name__ == "__main__":

@@ -4,7 +4,7 @@ import ijson
 import json
 import re #helps extract numbers from a string
 
-from project_paths import DATA_DIR, DATA_PATH
+from project_paths import DATA_DIR, DATA_PATH, LITE_DATA_PATH
 from Preprocessing.process_data import tokenize
 
 
@@ -13,7 +13,7 @@ GAMES_PATH = DATA_DIR / "preprocessed_games.json"
 INVERTED_INDEX_PATH = DATA_DIR / "inverted_index.json"
 
 #paths to the the original game data and ranking results
-RAW_GAMES_PATH = DATA_PATH
+RAW_GAMES_PATH = LITE_DATA_PATH
 RANKINGS_PATH = DATA_DIR / "rankings.json"
 
 RESULTS_PATH = DATA_DIR / "search_results.json"

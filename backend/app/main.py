@@ -4,6 +4,7 @@ from ranking.bm25ranker import (
     getAvailableFilters
 )
 
+import os 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
@@ -57,6 +58,17 @@ class SummaryParams(BaseModel):
 #creating app
 app = FastAPI()
 
+origins = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:3000"
+]
+
+prod_origin = os.getenv("FRONTEND_URL")
+if prod_origin:
+    prod_origin = prod_origin.strip().rstrip("/")
+    print("Found frontend URL: " + str(prod_origin))
+    origins.append(prod_origin)
 #create static ranker object
 ranker = bm25ranker()
 ranker.calcAverageFieldLengths()
@@ -67,11 +79,8 @@ rankingLock = Lock()
 #allow requests from react
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        "http://localhost:3000"
-    ],
+    allow_origins= origins,
+    allow_credentials=True,
     allow_methods=["GET", "POST"],
     allow_headers=["*"]
 )
