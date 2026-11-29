@@ -404,20 +404,17 @@ def save_rankings(query, sorted_scores, game_data, out_path, topX):
 
     return rankings
 
-def runRanker(numReturnDocs, query, tags, genres):
-    bm25f = bm25ranker(numReturnDocs)
+def runRanker(numReturnDocs, query, tags, genres, bm25f):
+    bm25f.topX = numReturnDocs
 
-    
     #get the games and inverted index
     #games = ijson.kvitems(open(GAMES_PATH, "rb"),'')
     #invertedIndex = ijson.kvitems(open(INVERTED_INDEX_PATH, "rb"),'')
-    
-    bm25f.calcAverageFieldLengths()
-    top_games_and_scores = bm25f.runQuery(query,tags,genres)
-    top_IDs = [game_score[0] for game_score in top_games_and_scores] 
 
-    # print("TOP IDS: " + str(top_IDs))
+    top_games_and_scores = bm25f.runQuery(query, tags, genres)
+    top_IDs = [game_score[0] for game_score in top_games_and_scores]
     top_games_info = bm25f.getGameData(top_IDs)
     
-    # print(top_games_info)
-    return save_rankings(query, top_games_and_scores, top_games_info, RESULTS_PATH,bm25f.topX)
+    # print("TOP IDS: " + str(top_IDs))
+
+    return save_rankings(query, top_games_and_scores, top_games_info, RESULTS_PATH, bm25f.topX)
