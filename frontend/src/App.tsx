@@ -583,7 +583,7 @@ function App() {
                   <div className="game-image-wrap">
                     <img src={game.header_image} alt="" className="game-image" />
                     <span className="rating">
-                      <span>●</span> {game.rating * 100}%
+                      <span>●</span> {(game.rating * 100).toFixed(1)}%
                     </span>
                   </div>
                   <div className="game-info">
