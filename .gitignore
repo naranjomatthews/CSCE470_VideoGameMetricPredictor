@@ -1,6 +1,6 @@
 .venv/
 summaries/
-Data/
+Data/games.json
 __pycache__/
 *.pyc
 *.pyo
