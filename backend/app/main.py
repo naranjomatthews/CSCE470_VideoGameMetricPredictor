@@ -5,11 +5,17 @@ from ranking.bm25ranker import (
 )
 
 import os 
+import json
+import urllib.parse
+import urllib.request
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from statistics import median
 from threading import Lock
+
+EXPAND = True
+DATAMUSE_URL = "https://api.datamuse.com/words"
 
 
 #parameters received from the frontend.
@@ -91,15 +97,58 @@ app.add_middleware(
 def getFilters():
     return getAvailableFilters()
 
+# Expand query with DataMuse
+def expandQuery(query: str, numTerms: int = 2) -> str:
+    """Send the whole query to Datamuse and append the top few related words."""
+    if not query.strip():
+        return query
+
+    try:
+        qs = urllib.parse.urlencode({
+            "ml": query,
+            "topics": "video games",
+            "max": 10,
+        })
+        with urllib.request.urlopen(f"{DATAMUSE_URL}?{qs}", timeout=2) as resp:
+            results = json.load(resp)
+    except Exception:
+        # Datamuse down, slow, or returned junk: search with the original query
+        return query
+
+    existing = set(query.lower().split())
+    extra = []
+    for item in results:
+        word = item["word"]
+        if word.lower() not in existing:
+            extra.append(word)
+        if len(extra) == numTerms:
+            break
+
+    expanded = f"{query} {' '.join(extra)}" if extra else query
+
+    print(
+        f"[expand] original: {query!r} | added: {extra} | final: {expanded!r}",
+        flush=True,
+    )
+
+    return f"{query} {' '.join(extra)}" if extra else query
+
 
 #return the top k ranked games.
 @app.post("/ranking/")
 def getRanking(params: Params) -> list[rankData]:
-    #use lock to avoid race condition with multiple queries
+    # Network call stays outside the lock so a slow Datamuse response
+    # doesn't block other queries from ranking
+    if EXPAND:
+        expandedQuery = expandQuery(params.query)
+    else:
+        expandedQuery = params.query
+
+    # use lock to avoid race condition with multiple queries
     with rankingLock:
         rankings = runRanker(
             params.docsToReturn,
-            params.query,
+            expandedQuery,
             params.tags,
             params.genres,
             ranker
